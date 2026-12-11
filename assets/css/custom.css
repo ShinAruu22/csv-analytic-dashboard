@@ -1,0 +1,120 @@
+/* =========================================================
+   CSV Lab — custom.css
+   Style tambahan di luar utilitas Tailwind:
+   scrollbar, grid ledger, animasi transisi, focus ring.
+   ========================================================= */
+
+:root {
+  --ink: #14181f;
+  --muted: #6b7480;
+  --line: #e4e7ec;
+  --paper: #f5f6f8;
+  --surface: #ffffff;
+  --brand: #0f6e5c;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Angka selalu rata kolom (tabular figures) untuk readout data. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Scrollbar tipis untuk area tabel ---------- */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #c3c8d0 transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #c3c8d0;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: #a9afb9;
+  background-clip: content-box;
+}
+
+/* ---------- Grid ledger di belakang dropzone ---------- */
+.dropzone-grid {
+  background-image:
+    linear-gradient(to right, rgba(20, 24, 31, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 24, 31, 0.045) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Keadaan saat file diseret di atas dropzone. */
+#dropzone.is-dragover {
+  border-color: var(--brand);
+  background-color: #e7f2ef;
+}
+
+/* ---------- Kontrol form (select) ---------- */
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--ink);
+  transition: border-color 0.15s ease;
+}
+.field:hover {
+  border-color: #cfd4db;
+}
+
+/* ---------- Animasi masuk ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-rise {
+  animation: rise 0.35s ease-out both;
+}
+
+/* Header tabel tetap menempel saat tabel di-scroll vertikal. */
+.table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* ---------- Focus ring yang selalu terlihat ---------- */
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---------- Hormati preferensi gerak minimal ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

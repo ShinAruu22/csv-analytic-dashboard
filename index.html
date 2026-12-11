@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CSV Lab — Client-Side CSV Analytics Dashboard</title>
+    <meta
+      name="description"
+      content="Analitik CSV yang berjalan 100% di browser: statistik deskriptif, histogram, scatter plot, dan penanda missing value. Tanpa server, tanpa upload."
+    />
+    <meta name="color-scheme" content="light" />
+
+    <!-- ---------- Fonts: Inter (UI) + IBM Plex Mono (angka/data) ---------- -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- ---------- Tailwind CSS (CDN) + konfigurasi tema ---------- -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              ink: "#14181f",
+              "ink-soft": "#3a4351",
+              muted: "#6b7480",
+              line: "#e4e7ec",
+              paper: "#f5f6f8",
+              surface: "#ffffff",
+              brand: {
+                DEFAULT: "#0f6e5c",
+                dark: "#0a5145",
+                soft: "#e7f2ef",
+              },
+              signal: {
+                DEFAULT: "#c9680a",
+                soft: "#fbf1e3",
+              },
+              good: "#1a7f5a",
+              danger: "#c0392b",
+            },
+            fontFamily: {
+              sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+              mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- ---------- Style tambahan ---------- -->
+    <link rel="stylesheet" href="assets/css/custom.css" />
+
+    <!-- ---------- CDN dependencies ---------- -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://unpkg.com/simple-statistics@7.8.3/dist/simple-statistics.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!--
+      Id kontrak untuk modul JS (Prompt 2–4):
+      emptyState, dropzone, fileInput, loadSampleBtn, dashboard,
+      fileName, datasetMeta, loadSampleBtn2, resetBtn,
+      kpiRows, kpiCols, kpiNumeric, kpiCompleteness, kpiCompletenessBar,
+      healthBanner, healthList,
+      statsBody,
+      chartType, xColumn, yColumn, yField, chartCanvas, chartEmpty, exportChartBtn,
+      previewHead, previewBody, previewMeta, toastHost
+    -->
+  </head>
+
+  <body class="min-h-screen bg-paper font-sans text-ink antialiased">
+    <noscript>
+      <div class="border-b border-signal/30 bg-signal-soft px-4 py-3 text-center text-sm text-signal">
+        Aplikasi ini membutuhkan JavaScript untuk membaca dan menganalisis file CSV Anda.
+      </div>
+    </noscript>
+
+    <!-- ==================================================================
+         HEADER
+         ================================================================== -->
+    <header class="sticky top-0 z-30 border-b border-white/10 bg-ink text-white">
+      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+        <span class="flex h-9 w-9 items-center justify-center rounded-md bg-brand text-white">
+          <i data-lucide="table-2" class="h-5 w-5"></i>
+        </span>
+        <div class="leading-tight">
+          <p class="text-sm font-semibold tracking-tight">CSV Lab</p>
+          <p class="font-mono text-[11px] text-white/50">client-side analytics workbench</p>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+          <span
+            class="hidden items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-mono text-[11px] text-white/60 sm:inline-flex"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            100% offline
+          </span>
+          <span
+            id="fileNameChip"
+            class="hidden max-w-[14rem] truncate rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] text-white/70"
+          ></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <!-- ================================================================
+           EMPTY STATE — Dropzone
+           ================================================================ -->
+      <section id="emptyState" aria-labelledby="emptyTitle" class="animate-rise">
+        <div class="mx-auto max-w-2xl text-center">
+          <p class="font-mono text-[11px] uppercase tracking-[0.22em] text-muted">Mulai di sini</p>
+          <h1 id="emptyTitle" class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            Buka kerja analisis dari satu file CSV
+          </h1>
+          <p class="mt-3 text-sm text-muted">
+            Tarik file ke bawah, atau muat dataset contoh. Seluruh proses baca, hitung, dan
+            render berjalan di memori browser — file Anda tidak pernah diunggah ke mana pun.
+          </p>
+        </div>
+
+        <div class="mx-auto mt-6 max-w-2xl">
+          <label
+            id="dropzone"
+            for="fileInput"
+            class="dropzone-grid group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface/70 px-6 py-12 text-center transition-colors hover:border-brand hover:bg-brand-soft/40"
+          >
+            <span
+              class="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-brand shadow-sm"
+            >
+              <i data-lucide="upload" class="h-5 w-5"></i>
+            </span>
+            <span class="mt-4 text-sm font-medium">
+              Tarik &amp; lepas file <span class="font-mono">.csv</span> di sini
+            </span>
+            <span class="mt-1 text-xs text-muted">atau klik untuk memilih file dari perangkat</span>
+            <span
+              class="mt-4 inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-xs font-medium text-white transition-colors group-hover:bg-brand"
+            >
+              <i data-lucide="folder-open" class="h-3.5 w-3.5"></i>
+              Pilih file CSV
+            </span>
+            <input id="fileInput" type="file" accept=".csv,text/csv" class="sr-only" />
+          </label>
+
+          <div class="mt-4 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              id="loadSampleBtn"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium transition-colors hover:border-brand hover:text-brand"
+            >
+              <i data-lucide="database" class="h-4 w-4"></i>
+              Muat dataset contoh
+            </button>
+            <p class="font-mono text-[11px] text-muted">20 baris &middot; 12 kolom &middot; ada nilai kosong</p>
+          </div>
+        </div>
+
+        <!-- Kemampuan aplikasi (bukan klaim marketing, hanya fitur nyata) -->
+        <ul class="mx-auto mt-10 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
+          <li class="flex items-start gap-3 rounded-lg border border-line bg-surface p-3">
+            <i data-lucide="scan-text" class="mt-0.5 h-4 w-4 shrink-0 text-brand"></i>
+            <div>
+              <p class="text-sm font-medium">Auto-deteksi delimiter</p>
+              <p class="text-xs text-muted">Koma, titik koma, maupun tab.</p>
+            </div>
+          </li>
+          <li class="flex items-start gap-3 rounded-lg border border-line bg-surface p-3">
+            <i data-lucide="shield-alert" class="mt-0.5 h-4 w-4 shrink-0 text-signal"></i>
+            <div>
+              <p class="text-sm font-medium">Penanda nilai kosong</p>
+              <p class="text-xs text-muted">Sel yang hilang disorot sebelum dianalisis.</p>
+            </div>
+          </li>
+          <li class="flex items-start gap-3 rounded-lg border border-line bg-surface p-3">
+            <i data-lucide="line-chart" class="mt-0.5 h-4 w-4 shrink-0 text-brand"></i>
+            <div>
+              <p class="text-sm font-medium">Histogram &middot; Bar &middot; Scatter</p>
+              <p class="text-xs text-muted">Tiga tampilan inti, ekspor ke PNG.</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================================================================
+           DASHBOARD — muncul setelah data dimuat
+           ================================================================ -->
+      <section id="dashboard" class="hidden space-y-6" aria-label="Dashboard analitik">
+        <!-- Toolbar: identitas dataset + aksi -->
+        <div
+          class="flex flex-col gap-3 rounded-xl border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="flex h-9 w-9 items-center justify-center rounded-md bg-brand-soft text-brand">
+              <i data-lucide="file-spreadsheet" class="h-5 w-5"></i>
+            </span>
+            <div class="min-w-0">
+              <p id="fileName" class="truncate text-sm font-medium">dataset.csv</p>
+              <p id="datasetMeta" class="font-mono text-[11px] text-muted">—</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 sm:ml-auto">
+            <button
+              id="loadSampleBtn2"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium transition-colors hover:border-brand hover:text-brand"
+            >
+              <i data-lucide="database" class="h-3.5 w-3.5"></i>
+              Contoh
+            </button>
+            <button
+              id="resetBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand"
+            >
+              <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+              Ganti file
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards -->
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div class="rounded-xl border border-line bg-surface p-4">
+            <div class="flex items-center justify-between">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-muted">Total Baris</p>
+              <i data-lucide="rows-3" class="h-4 w-4 text-brand"></i>
+            </div>
+            <p id="kpiRows" class="tnum mt-2 font-mono text-2xl font-semibold text-ink">—</p>
+            <p class="mt-1 text-xs text-muted">baris data terbaca</p>
+          </div>
+
+          <div class="rounded-xl border border-line bg-surface p-4">
+            <div class="flex items-center justify-between">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-muted">Total Kolom</p>
+              <i data-lucide="columns-3" class="h-4 w-4 text-brand"></i>
+            </div>
+            <p id="kpiCols" class="tnum mt-2 font-mono text-2xl font-semibold text-ink">—</p>
+            <p class="mt-1 text-xs text-muted">variabel terdeteksi</p>
+          </div>
+
+          <div class="rounded-xl border border-line bg-surface p-4">
+            <div class="flex items-center justify-between">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-muted">Kolom Numerik</p>
+              <i data-lucide="sigma" class="h-4 w-4 text-brand"></i>
+            </div>
+            <p id="kpiNumeric" class="tnum mt-2 font-mono text-2xl font-semibold text-ink">—</p>
+            <p class="mt-1 text-xs text-muted">siap dihitung statistiknya</p>
+          </div>
+
+          <div class="rounded-xl border border-line bg-surface p-4">
+            <div class="flex items-center justify-between">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-muted">Kelengkapan</p>
+              <i data-lucide="gauge" class="h-4 w-4 text-brand"></i>
+            </div>
+            <p id="kpiCompleteness" class="tnum mt-2 font-mono text-2xl font-semibold text-ink">—</p>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line">
+              <div
+                id="kpiCompletenessBar"
+                class="h-full w-0 rounded-full bg-brand transition-all duration-500"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data health check -->
+        <div
+          id="healthBanner"
+          class="hidden items-start gap-3 rounded-xl border border-signal/25 bg-signal-soft px-4 py-3"
+        >
+          <i data-lucide="triangle-alert" class="mt-0.5 h-4 w-4 shrink-0 text-signal"></i>
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-ink">Catatan kualitas data</p>
+            <ul id="healthList" class="mt-1 space-y-0.5 text-xs text-ink-soft"></ul>
+          </div>
+        </div>
+
+        <!-- Statistik deskriptif + area grafik -->
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <!-- Tabel statistik -->
+          <div class="xl:col-span-7">
+            <div class="flex h-full flex-col rounded-xl border border-line bg-surface">
+              <div class="flex items-center justify-between border-b border-line px-4 py-3">
+                <div>
+                  <h2 class="text-sm font-semibold">Statistik Deskriptif</h2>
+                  <p class="font-mono text-[11px] text-muted">kolom numerik</p>
+                </div>
+                <i data-lucide="table-properties" class="h-4 w-4 text-muted"></i>
+              </div>
+              <div class="scroll-thin max-h-[26rem] overflow-auto">
+                <table class="table-sticky tnum w-full text-left text-xs">
+                  <thead class="bg-paper/95 backdrop-blur">
+                    <tr class="border-b border-line font-mono text-[10px] uppercase tracking-wider text-muted">
+                      <th class="px-3 py-2 font-medium">Kolom</th>
+                      <th class="px-3 py-2 text-right font-medium">N</th>
+                      <th class="px-3 py-2 text-right font-medium">Missing</th>
+                      <th class="px-3 py-2 text-right font-medium">Mean</th>
+                      <th class="px-3 py-2 text-right font-medium">Median</th>
+                      <th class="px-3 py-2 text-right font-medium">Min</th>
+                      <th class="px-3 py-2 text-right font-medium">Max</th>
+                      <th class="px-3 py-2 text-right font-medium">Std Dev</th>
+                      <th class="px-3 py-2 text-right font-medium">Q1</th>
+                      <th class="px-3 py-2 text-right font-medium">Q3</th>
+                      <th class="px-3 py-2 text-right font-medium">IQR</th>
+                    </tr>
+                  </thead>
+                  <tbody id="statsBody" class="divide-y divide-line">
+                    <tr>
+                      <td colspan="11" class="px-3 py-10 text-center text-sm text-muted">
+                        Statistik akan muncul setelah data numerik terdeteksi.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grafik -->
+          <div class="xl:col-span-5">
+            <div class="flex h-full flex-col rounded-xl border border-line bg-surface">
+              <div class="border-b border-line px-4 py-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-semibold">Visualisasi</h2>
+                  <button
+                    id="exportChartBtn"
+                    type="button"
+                    disabled
+                    class="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs font-medium text-muted transition-colors enabled:hover:border-brand enabled:hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                    PNG
+                  </button>
+                </div>
+                <p id="chartTitle" class="mt-0.5 font-mono text-[11px] text-muted">—</p>
+              </div>
+
+              <div class="space-y-3 px-4 pt-4">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label class="block">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Tipe grafik</span>
+                    <select id="chartType" class="field mt-1">
+                      <option value="histogram">Histogram &middot; 1 kolom numerik</option>
+                      <option value="bar">Bar &middot; 1 kolom kategorikal</option>
+                      <option value="doughnut">Doughnut &middot; 1 kolom kategorikal</option>
+                      <option value="scatter">Scatter &middot; 2 kolom numerik</option>
+                    </select>
+                  </label>
+                  <label class="block">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Sumbu X / kategori</span>
+                    <select id="xColumn" class="field mt-1">
+                      <option value="">— pilih kolom —</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label id="yField" class="hidden">
+                  <span class="font-mono text-[10px] uppercase tracking-wider text-muted">Sumbu Y</span>
+                  <select id="yColumn" class="field mt-1">
+                    <option value="">— pilih kolom —</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="relative mt-4 flex-1 px-4 pb-4">
+                <div class="relative h-72 w-full sm:h-80">
+                  <canvas id="chartCanvas"></canvas>
+                  <div
+                    id="chartEmpty"
+                    class="absolute inset-0 flex flex-col items-center justify-center rounded-lg border border-dashed border-line text-center"
+                  >
+                    <i data-lucide="bar-chart-3" class="h-6 w-6 text-muted"></i>
+                    <p class="mt-2 text-sm text-muted">Pilih tipe dan kolom untuk menggambar grafik</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data preview -->
+        <div class="rounded-xl border border-line bg-surface">
+          <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <div>
+              <h2 class="text-sm font-semibold">Preview Data</h2>
+              <p id="previewMeta" class="font-mono text-[11px] text-muted">menampilkan 15 baris pertama</p>
+            </div>
+            <span class="hidden items-center gap-1.5 text-xs text-muted sm:inline-flex">
+              <span class="h-2 w-2 rounded-sm bg-signal-soft ring-1 ring-signal/30"></span>
+              sel kosong
+            </span>
+          </div>
+          <div class="scroll-thin max-h-[28rem] overflow-auto">
+            <table class="table-sticky w-full text-left text-xs">
+              <thead class="bg-paper/95 backdrop-blur">
+                <tr id="previewHead" class="border-b border-line font-mono text-[10px] uppercase tracking-wider text-muted"></tr>
+              </thead>
+              <tbody id="previewBody" class="tnum divide-y divide-line">
+                <tr>
+                  <td class="px-3 py-10 text-center text-sm text-muted">
+                    Data akan tampil di sini setelah file dimuat.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================================================================
+         FOOTER
+         ================================================================== -->
+    <footer class="border-t border-line bg-surface">
+      <div
+        class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center font-mono text-[11px] text-muted sm:flex-row sm:px-6 sm:text-left"
+      >
+        <p>CSV Lab &middot; Vanilla JS ES Modules + Tailwind + PapaParse + Chart.js + Simple-Statistics</p>
+        <p>Berjalan sepenuhnya di browser Anda &middot; tanpa server</p>
+      </div>
+    </footer>
+
+    <!-- Host untuk notifikasi/peringatan non-blocking -->
+    <div id="toastHost" class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-xs flex-col gap-2"></div>
+
+    <!-- Entry point aplikasi (inisialisasi & render ikon ada di main.js) -->
+    <script type="module" src="assets/js/main.js"></script>
+  </body>
+</html>
